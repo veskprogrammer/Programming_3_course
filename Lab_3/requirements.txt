@@ -1,0 +1,4 @@
+-r microservices/recommendations/requirements.txt
+-r microservices/marketplace/requirements.txt
+grpcio-reflection==1.76.0
+pytest==8.4.2

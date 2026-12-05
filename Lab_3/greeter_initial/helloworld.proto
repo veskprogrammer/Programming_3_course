@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package helloworld;
+
+// Сервис приветствий
+service Greeter {
+  rpc SayHello (HelloRequest) returns (HelloReply);
+  rpc SayHelloAgain (HelloRequest) returns (HelloReply);
+}
+
+// Запрос: имя того, кого приветствуем
+message HelloRequest {
+  string name = 1;
+}
+
+// Ответ: текст приветствия
+message HelloReply {
+  string message = 1;
+}
