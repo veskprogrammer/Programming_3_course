@@ -44,12 +44,12 @@ jobs:
         with:
           persist-credentials: false
       - name: Build and start services
-        run: docker compose up -d --build
+        run: docker compose up -d --build --wait --wait-timeout 60
       - name: Check HTTP and shutdown of the backend
         run: |
           base='http://127.0.0.1:8000'
-          curl --retry 20 --retry-delay 1 --retry-connrefused --max-time 5 -fsS "$base/docs" > /dev/null
-          curl --retry 20 --retry-delay 1 --retry-connrefused --max-time 5 -fsS "$base/" | grep -F 'Mystery books you may like'
+          curl --max-time 5 -fsS "$base/docs" > /dev/null
+          curl --max-time 5 -fsS "$base/" | grep -F 'Mystery books you may like'
           response=$(curl -fsS --max-time 5 "$base/api/v1/recommendations?user_id=1&category=science_fiction&max_results=2")
           printf '%s\n' "$response" | jq -e 'length == 2 and all(.[]; has("title") and has("id"))'
           docker compose stop recommendations

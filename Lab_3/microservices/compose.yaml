@@ -5,6 +5,15 @@ services:
       dockerfile: recommendations/Dockerfile
     environment:
       RECOMMENDATIONS_BIND: 0.0.0.0
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import grpc; grpc.channel_ready_future(grpc.insecure_channel('127.0.0.1:50051')).result(timeout=2)"
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
   marketplace:
     build:
@@ -15,4 +24,14 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
-      - recommendations
+      recommendations:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3).close()"
+      interval: 2s
+      timeout: 4s
+      retries: 15

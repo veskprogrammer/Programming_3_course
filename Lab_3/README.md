@@ -132,7 +132,7 @@ python -m pytest -q microservices/recommendations microservices/marketplace
 Команды выполняются из `Lab_3/microservices`. Нужны Docker и плагин Compose.
 
 ```bash
-docker compose up --build -d
+docker compose up --build -d --wait --wait-timeout 60
 docker compose ps
 curl -i 'http://127.0.0.1:8000/api/v1/recommendations?user_id=1&category=science_fiction&max_results=2'
 docker compose stop recommendations
@@ -144,13 +144,33 @@ docker compose down
 Оба образа генерируют Python-модули из одного контракта при сборке.
 В сети Compose Marketplace обращается к `recommendations:50051`. На компьютере
 опубликован только порт Marketplace, привязанный к `127.0.0.1:8000`.
+Compose ждёт готовности gRPC-порта перед запуском Marketplace. Параметр
+`--wait` также ждёт успешного HTTP-запроса к главной странице.
 
-Локальный сценарий на macOS и Linux и развёртывание в Docker Compose описаны в
+---
+
+## 6. Результаты проверки
+
+На macOS и Ubuntu в GitHub Actions `python check_deployment.py` запустил сервисы
+на петлевом интерфейсе. На каждой системе прошли пять тестов Recommendations
+и два теста Marketplace. В логе Ubuntu зафиксированы следующие ответы:
+
+```text
+GET /api/v1/recommendations: 200 [{'id': 5, 'title': "The Hitchhiker's Guide to the Galaxy"}, {'id': 6, 'title': "Ender's Game"}]
+GET /api/v1/recommendations (max_results=50): 422
+GET /api/v1/recommendations после остановки gRPC: 503 {'detail': 'Recommendations service is unavailable'}
+```
+
+В том же запуске каталог из 1000 книг занял 49 566 байт в Protobuf и 152 597
+байт в JSON. В этих данных JSON оказался в 3,1 раза больше.
+
+[Журнал запуска на Ubuntu](https://github.com/veskprogrammer/Programming_3_course/actions/runs/47535840772/job/145722916980).
+Локальный сценарий на macOS и Linux и развёртывание в Docker Compose проверяются в
 [GitHub Actions](https://github.com/veskprogrammer/Programming_3_course/actions/workflows/lab3-grpc.yml).
 
 ---
 
-## 6. Выводы
+## 7. Выводы
 
 По контрактам `.proto` можно сгенерировать классы сообщений и интерфейсы RPC.
 В примерах видно, как номера и типы полей влияют на совместимость, как gRPC
