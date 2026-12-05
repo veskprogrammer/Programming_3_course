@@ -1,0 +1,75 @@
+name: Lab 2 - OpenWeather
+
+on:
+  push:
+    paths:
+      - 'Lab_2/**'
+      - '.github/workflows/lab2-testpypi.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to TestPyPI
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
+    defaults:
+      run:
+        working-directory: Lab_2
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install . coverage
+      - run: python -m coverage run --source=vesk_openweather -m unittest discover -s tests
+      - run: python -m coverage report --show-missing
+
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Lab_2
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install build twine ruff
+      - run: python -m ruff check .
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - uses: actions/upload-artifact@v5
+        with:
+          name: lab2-distributions
+          path: Lab_2/dist/
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: lab2-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
