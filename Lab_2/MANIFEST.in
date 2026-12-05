@@ -1,0 +1,2 @@
+include LICENSE PACKAGE.md
+recursive-include tests *.py
