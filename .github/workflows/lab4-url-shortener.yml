@@ -1,0 +1,66 @@
+name: Lab 4 - URL Shortener
+
+on:
+  push:
+    paths:
+      - 'Lab_4/**'
+      - '.github/workflows/lab4-url-shortener.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Lab_4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install locked dependencies
+        run: |
+          python -m pip install uv==0.9.18
+          uv sync --locked
+          uv run --locked python --version
+      - name: Run pytest against a separate Redis
+        run: |
+          docker run --rm -d --name shortener-test-redis -p 127.0.0.1:6380:6379 redis:7-alpine
+          for attempt in {1..20}; do
+            if docker exec shortener-test-redis redis-cli PING | grep -Fxq PONG; then
+              break
+            fi
+            sleep 1
+          done
+          docker exec shortener-test-redis redis-cli PING | grep -Fx PONG
+          uv run --locked pytest -q
+      - name: Build and verify Docker Compose deployment
+        run: |
+          docker compose up --build -d --wait --wait-timeout 60
+          base=http://localhost:8080
+          curl -fsS "$base/docs" > /dev/null
+          curl -fsS "$base/openapi.json" | jq -e '.paths | keys == ["/links","/links/{code}","/{code}"]'
+          created=$(curl -fsS -H 'Content-Type: application/json' -d '{"url":"https://example.org/"}' "$base/links")
+          echo "$created" | jq -e '. == {"code":"8198d1","short_url":"http://localhost:8080/8198d1"}'
+          code=$(echo "$created" | jq -r .code)
+          curl -fsS "$base/links/$code" | jq -e --arg code "$code" '. == {code:$code,url:"https://example.org/"}'
+          docker compose exec -T redis redis-cli GET "link:$code" | grep -Fx 'https://example.org/'
+          docker compose restart app
+          docker compose up -d --wait --wait-timeout 60
+          redirect=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "$base/$code")
+          printf '%s\n' "$redirect"
+          test "$redirect" = '307 https://example.org/'
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop Compose
+        if: always()
+        run: docker compose down --volumes
+      - name: Stop test Redis
+        if: always()
+        run: docker stop shortener-test-redis
