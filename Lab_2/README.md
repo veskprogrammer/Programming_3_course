@@ -12,10 +12,6 @@
 через `pip` и опубликовать дистрибутивы в TestPyPI. Указать в описании ссылку
 на репозиторий с исходным кодом.
 
-В репозитории [Programming_2_course](https://github.com/veskprogrammer/Programming_2_course)
-исходный проект OpenWeather не найден. Для работы реализован новый клиент
-по [документации OpenWeather](https://openweathermap.org/current).
-
 ---
 
 ## 2. Исследование пакетов
